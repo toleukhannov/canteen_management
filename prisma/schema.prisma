@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  OWNER
+  COOK
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(COOK)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  menus        Menu[]
+}
+
+model Ingredient {
+  id                String             @id @default(uuid())
+  name              String
+  unit              String
+  pricePerUnit      Decimal            @default(0) @db.Decimal(10, 2)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  recipeIngredients RecipeIngredient[]
+  purchaseItems     PurchaseItem[]
+}
+
+model Dish {
+  id           String     @id @default(uuid())
+  name         String
+  description  String?
+  category     String?
+  sellingPrice Decimal    @default(0) @db.Decimal(10, 2)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  recipe       Recipe?
+  menuItems    MenuItem[]
+}
+
+model Recipe {
+  id           String             @id @default(uuid())
+  dishId       String             @unique
+  dish         Dish               @relation(fields: [dishId], references: [id], onDelete: Cascade)
+  servings     Int                @default(1)
+  instructions String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  ingredients  RecipeIngredient[]
+}
+
+model RecipeIngredient {
+  id           String     @id @default(uuid())
+  recipeId     String
+  recipe       Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredientId String
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  quantity     Decimal    @db.Decimal(10, 3)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([recipeId, ingredientId])
+}
+
+model Menu {
+  id           String       @id @default(uuid())
+  weekStart    DateTime     @db.Date
+  weekEnd      DateTime     @db.Date
+  createdById  String
+  createdBy    User         @relation(fields: [createdById], references: [id])
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  items        MenuItem[]
+  purchaseList PurchaseList?
+
+  @@unique([weekStart])
+}
+
+model MenuItem {
+  id        String   @id @default(uuid())
+  menuId    String
+  menu      Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  dishId    String
+  dish      Dish     @relation(fields: [dishId], references: [id], onDelete: Restrict)
+  dayOfWeek Int
+  mealType  MealType
+  portions  Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PurchaseList {
+  id        String         @id @default(uuid())
+  menuId    String         @unique
+  menu      Menu           @relation(fields: [menuId], references: [id])
+  totalCost Decimal        @default(0) @db.Decimal(10, 2)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  items     PurchaseItem[]
+}
+
+model PurchaseItem {
+  id               String       @id @default(uuid())
+  purchaseListId   String
+  purchaseList     PurchaseList @relation(fields: [purchaseListId], references: [id], onDelete: Cascade)
+  ingredientId     String
+  ingredient       Ingredient   @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+  requiredQuantity Decimal      @db.Decimal(10, 3)
+  pricePerUnit     Decimal      @db.Decimal(10, 2)
+  totalCost        Decimal      @db.Decimal(10, 2)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
